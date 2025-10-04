@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Booking Kamar Kos Jam-Jaman</title>
+<style>
+  body { font-family: Arial, sans-serif; background:#f4f4f4; padding:20px; }
+  h2 { text-align:center; }
+  form, table { background:#fff; padding:15px; border-radius:8px; box-shadow:0 0 5px #aaa; margin-bottom:20px; }
+  input, select, button { padding:6px; margin:4px 0; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:8px; border:1px solid #ddd; text-align:left; }
+  th { background:#f0f0f0; cursor:pointer; }
+  .filter-box { margin-bottom:10px; }
+  .rekap { margin-top:10px; font-weight:bold; }
+</style>
+</head>
+<body>
+<h2>Form Booking Kamar Kos Jam-Jaman</h2>
+
+<form id="bookingForm">
+  <label>Nama Customer:</label><br>
+  <input type="text" id="nama" required><br>
+
+  <label>Nomor Kamar:</label><br>
+  <input type="text" id="nomorKamar" required><br>
+
+  <label>Tanggal Masuk:</label><br>
+  <input type="date" id="tanggalMasuk" required><br>
+
+  <label>Jam Masuk:</label><br>
+  <input type="time" id="jamMasuk" required><br>
+
+  <label>Jam Keluar:</label><br>
+  <input type="time" id="jamKeluar" required><br>
+
+  <label>Harga Sewa (Rp):</label><br>
+  <input type="number" id="hargaSewa" required><br>
+
+  <button type="submit">Simpan Booking</button>
+</form>
+
+<h2>Daftar Booking</h2>
+<div class="filter-box">
+  <label>Filter Nomor Kamar:</label>
+  <input type="text" id="filterNomor" placeholder="Cari nomor kamar...">
+</div>
+
+<table id="bookingTable">
+  <thead>
+    <tr>
+      <th data-sort="nama">Nama</th>
+      <th data-sort="nomor">No. Kamar</th>
+      <th data-sort="tanggal">Tanggal</th>
+      <th data-sort="jamMasuk">Jam Masuk</th>
+      <th data-sort="jamKeluar">Jam Keluar</th>
+      <th>Harga (Rp)</th>
+      <th>Status</th>
+      <th>Aksi</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<h2>Laporan Keuangan</h2>
+<div class="filter-box">
+  <label>Filter Periode:</label>
+  <input type="date" id="periodeAwal">
+  s/d
+  <input type="date" id="periodeAkhir">
+  <button onclick="filterLaporan()">Terapkan</button>
+</div>
+
+<table id="laporanTable">
+  <thead>
+    <tr>
+      <th>Tanggal</th>
+      <th>Nomor Kamar</th>
+      <th>Harga (Rp)</th>
+      <th>Potongan Admin (Rp)</th>
+      <th>Pendapatan Bersih (Rp)</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<div class="rekap" id="rekapan"></div>
+
+<script>
+const scriptURL = "https://script.google.com/macros/s/AKfycbzyfhbSdj6nyEvnF_cnZu_8AHrd8NKwSqQft55tIzLost6xFXFs6n9H5JuzOGRmzfDh/exec"; // GANTI URL INI
+
+function formatWaktuIndo(dateStr, timeStr) {
+  const date = new Date(`${dateStr}T${timeStr}:00+07:00`);
+  return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' });
+}
+
+function formatTanggalIndo(dateStr) {
+  const date = new Date(dateStr + "T00:00:00+07:00");
+  return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+}
+
+// ======== SUBMIT FORM =========
+document.getElementById('bookingForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const data = {
+    nama: document.getElementById('nama').value,
+    nomorKamar: document.getElementById('nomorKamar').value,
+    tanggalMasuk: document.getElementById('tanggalMasuk').value,
+    jamMasuk: document.getElementById('jamMasuk').value,
+    jamKeluar: document.getElementById('jamKeluar').value,
+    hargaSewa: document.getElementById('hargaSewa').value
+  };
+  const query = new URLSearchParams({ ...data, action: "add" });
+  fetch(`${scriptURL}?${query}&callback=callbackFn`, { mode: "no-cors" });
+  alert("Booking berhasil disimpan!");
+  e.target.reset();
+  setTimeout(loadData, 1000);
+});
+
+function callbackFn(res){ console.log(res); }
+
+// ======== LOAD DATA =========
+function loadData(){
+  const url = `${scriptURL}?action=get&callback=displayData`;
+  const script = document.createElement("script");
+  script.src = url;
+  document.body.appendChild(script);
+}
+
+function displayData(data){
+  const tbody = document.querySelector("#bookingTable tbody");
+  tbody.innerHTML = "";
+  data.forEach((r,i)=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${r.nama}</td>
+      <td>${r.nomorKamar}</td>
+      <td>${formatTanggalIndo(r.tanggalMasuk)}</td>
+      <td>${formatWaktuIndo(r.tanggalMasuk, r.jamMasuk)}</td>
+      <td>${formatWaktuIndo(r.tanggalMasuk, r.jamKeluar)}</td>
+      <td>${Number(r.hargaSewa).toLocaleString('id-ID')}</td>
+      <td>${r.status}</td>
+      <td><button onclick="hapusBooking(${i})">Hapus</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  tampilkanLaporan(data);
+}
+
+// ======== FILTER NOMOR ========
+document.getElementById('filterNomor').addEventListener('input', e=>{
+  const val = e.target.value.toLowerCase();
+  document.querySelectorAll("#bookingTable tbody tr").forEach(tr=>{
+    tr.style.display = tr.children[1].textContent.toLowerCase().includes(val) ? "" : "none";
+  });
+});
+
+// ======== HAPUS BOOKING =========
+function hapusBooking(index){
+  if(confirm("Yakin ingin menghapus booking ini?")){
+    fetch(`${scriptURL}?action=delete&index=${index}&callback=callbackFn`, { mode: "no-cors" });
+    alert("Booking berhasil dihapus");
+    setTimeout(loadData, 1000);
+  }
+}
+
+// ======== LAPORAN =========
+function tampilkanLaporan(data){
+  const tbody = document.querySelector("#laporanTable tbody");
+  tbody.innerHTML = "";
+  let totalHarga = 0, totalPotongan = 0, totalBersih = 0;
+  data.forEach(r=>{
+    const harga = parseInt(r.hargaSewa);
+    const potongan = 25000;
+    const bersih = harga - potongan;
+    totalHarga += harga;
+    totalPotongan += potongan;
+    totalBersih += bersih;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${formatTanggalIndo(r.tanggalMasuk)}</td>
+      <td>${r.nomorKamar}</td>
+      <td>${harga.toLocaleString('id-ID')}</td>
+      <td>${potongan.toLocaleString('id-ID')}</td>
+      <td>${bersih.toLocaleString('id-ID')}</td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById("rekapan").innerHTML =
+    `Total Sewa: Rp ${totalHarga.toLocaleString('id-ID')} | 
+     Total Potongan: Rp ${totalPotongan.toLocaleString('id-ID')} | 
+     Pendapatan Bersih: Rp ${totalBersih.toLocaleString('id-ID')}`;
+}
+
+function filterLaporan(){
+  const awal = document.getElementById("periodeAwal").value;
+  const akhir = document.getElementById("periodeAkhir").value;
+  if(!awal || !akhir) return;
+  const rows = document.querySelectorAll("#laporanTable tbody tr");
+  rows.forEach(r=>{
+    const tanggal = r.children[0].textContent;
+    const tgl = new Date(tanggal).toISOString().split('T')[0];
+    r.style.display = (tgl >= awal && tgl <= akhir) ? "" : "none";
+  });
+}
+
+loadData();
+</script>
+</body>
+</html>
